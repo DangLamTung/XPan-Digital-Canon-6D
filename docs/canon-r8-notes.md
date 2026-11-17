@@ -118,3 +118,4 @@ the ones that can be checked on the body:
 * if a UART console answers in the bootloader, the ROM could be read there;
 * otherwise the route is a vulnerability that is not documented in any of the
   sources read here, and it would postdate the November 2025 material.
+
