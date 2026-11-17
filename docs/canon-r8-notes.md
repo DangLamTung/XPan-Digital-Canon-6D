@@ -168,3 +168,4 @@ leaves one cheap experiment nobody has published: on an R8, check whether
 `tools/ptp_usb_canon.py` does exactly that: `--check` sends nothing, `--evproc
 FA_GetBuildVersion` runs a read-only procedure, `--enable` sends
 `EnableBootDisk` (both need `--yes`).
+
