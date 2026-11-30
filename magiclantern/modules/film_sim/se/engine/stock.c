@@ -26,6 +26,13 @@ float se_stock_grain_size(const se_stock *s, int src)
     return s->grain_size;
 }
 
+int se_stock_wb_gains(const se_stock *s, int *r, int *g, int *b)
+{
+    if (!s || !s->wb_gain_r) return 0;
+    *r = s->wb_gain_r; *g = s->wb_gain_g; *b = s->wb_gain_b;
+    return 1;
+}
+
 int se_stock_wb(const se_stock *s, int src)
 {
     if (src == SE_SRC_RAW && s->raw.wb_set) return s->raw.wb_preset;
@@ -70,6 +77,21 @@ static int sc_word(sc *t, char *dst, size_t n)
 }
 
 /* Rest of the line, trimmed. Used for free-text fields. */
+/* integer field; returns 0 when the token is not a number. Parsed by hand so
+ * the engine keeps its no-libc rule on the camera. */
+static int sc_int(sc *t, int *out)
+{
+    char w[24];
+    if (!sc_word(t, w, sizeof w)) return 0;
+    const char *p = w;
+    int neg = 0, any = 0, v = 0;
+    if (*p == '+' || *p == '-') neg = (*p++ == '-');
+    while (*p >= '0' && *p <= '9') { v = v * 10 + (*p++ - '0'); any = 1; }
+    if (!any || *p) return 0;
+    *out = neg ? -v : v;
+    return 1;
+}
+
 static void sc_rest(sc *t, char *dst, size_t n)
 {
     size_t i = 0;
@@ -323,6 +345,9 @@ se_err se_stock_parse(const char *text, size_t len, se_stock *s)
             if (in_raw) { s->raw.wb_preset = p_wb; s->raw.wb_set = 1; }
             else          s->wb_preset = p_wb;
         }
+        else if (key_is(w, "WB_GAIN_R")) sc_int(&t, &s->wb_gain_r);
+        else if (key_is(w, "WB_GAIN_G")) sc_int(&t, &s->wb_gain_g);
+        else if (key_is(w, "WB_GAIN_B")) sc_int(&t, &s->wb_gain_b);
         else if (key_is(w, "CURVE"))   parse_curve(&t, &s->master);
         else if (key_is(w, "CURVE_R")) parse_curve(&t, &s->r);
         else if (key_is(w, "CURVE_G")) parse_curve(&t, &s->g);

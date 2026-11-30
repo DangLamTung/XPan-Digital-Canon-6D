@@ -92,6 +92,10 @@ typedef struct {
     char  desc[SE_STOCK_DESC];
 
     int   wb_preset;        /* se_wb_preset; -1 = leave as shot */
+    /* Arbitrary white balance as three sensor gains (1024 = unity). Canon's
+     * menu only offers Kelvin plus a two-axis shift; PROP_CUSTOM_WB carries
+     * these gains directly, so a stock can bring its own balance. 0 = unset. */
+    int   wb_gain_r, wb_gain_g, wb_gain_b;
     float exposure;         /* stops */
 
     se_curve master;        /* applied to all three channels   */
@@ -183,6 +187,8 @@ typedef struct {
 float se_stock_grain(const se_stock *s, int src);
 float se_stock_grain_size(const se_stock *s, int src);
 int   se_stock_wb(const se_stock *s, int src);
+/* the three gains of a stock, or 0 when the recipe carries none */
+int   se_stock_wb_gains(const se_stock *s, int *r, int *g, int *b);
 
 void se_stock_init(se_stock *s);
 
