@@ -239,6 +239,10 @@ static CONFIG_INT("film.sim.neutralcap", film_sim_neutralcap, 0);
  * offers only Kelvin plus a two-axis shift, but PROP_CUSTOM_WB carries three
  * sensor gains, so a recipe can bring the balance of its emulsion. */
 static CONFIG_INT("film.sim.wbfilm", film_sim_wbfilm, 1);
+/* The recipe's WB_GAIN_R/G/B values are a fitted correction, not a measured
+ * one, so they are opt-in: normally a film sets only its colour temperature and
+ * Canon's own Kelvin path does the rest. */
+static CONFIG_INT("film.sim.wbgain", film_sim_wbgain, 0);
 
 /* Sharpness written into the forced-Neutral base, 0..7 on Canon's scale, where
  * 3 is what the Standard style uses. Only applies while the capture style is
@@ -2991,7 +2995,7 @@ static void fs_apply_wb_from_fs(const film_xml_t *f)
     lens_set_kelvin(f->kelvin);
     fs_log("wb: %s sets %d K", st.name, f->kelvin);
   }
-  if (se_stock_wb_gains(&st, &r, &g, &b)) {
+  if (film_sim_wbgain && se_stock_wb_gains(&st, &r, &g, &b)) {
     lens_set_custom_wb_gains(r, g, b);
     fs_log("wb: %s also sets custom gains R%d G%d B%d", st.name, r, g, b);
   }
@@ -9841,6 +9845,13 @@ static struct menu_entry fs_menu_settings[] = {
         .max = 1,
         .choices = CHOICES("Camera", "Film"),
         .help = "Film: the stock sets Canon custom WB gains.",
+    },
+    {
+        .name = "WB Gains",
+        .priv = &film_sim_wbgain,
+        .max = 1,
+        .choices = CHOICES("Off", "On"),
+        .help = "On: also write the recipe's custom gains.",
     },
     {
         .name = "Film Debug",
