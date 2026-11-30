@@ -243,6 +243,12 @@ static CONFIG_INT("film.sim.wbfilm", film_sim_wbfilm, 1);
  * one, so they are opt-in: normally a film sets only its colour temperature and
  * Canon's own Kelvin path does the rest. */
 static CONFIG_INT("film.sim.wbgain", film_sim_wbgain, 0);
+/* LiveView HUD: the film's name, the ISO and the metering mode, drawn over the
+ * picture so the shooting screen needs no menu. */
+static CONFIG_INT("film.sim.hud", film_sim_hud, 0);
+/* Shoot now, develop later: skip the in-shutter grade so a burst stays fast and
+ * the look is applied afterwards in Develop. */
+static CONFIG_INT("film.sim.later", film_sim_later, 0);
 
 /* Sharpness written into the forced-Neutral base, 0..7 on Canon's scale, where
  * 3 is what the Standard style uses. Only applies while the capture style is
@@ -3002,6 +3008,26 @@ static void fs_apply_wb_from_fs(const film_xml_t *f)
   fs_log_flush();
 }
 
+static void fs_hud_task(void *unused)
+{
+  (void)unused;
+  while (1) {
+    msleep(120);
+    if (!film_sim_hud || !lv) continue;
+    int count = (film_active_count > 0) ? film_active_count : FILM_COUNT;
+    int idx = fs_clamp_i(film_sim_stock, 0, count - 1);
+    const char *nm = (idx >= 0 && idx < FILM_COUNT) ? film_active_table[idx].name : "?";
+    BMP_LOCK(
+      bmp_printf(FONT(FONT_SMALL, COLOR_WHITE, COLOR_BLACK), 12, 8,
+                 "%s  ISO %d  %d K", nm, (int)lens_info.iso,
+                 (int)lens_info.kelvin);
+      if (film_sim_later)
+        bmp_printf(FONT(FONT_SMALL, COLOR_YELLOW, COLOR_BLACK), 12, 22,
+                   "develop later");
+    )
+  }
+}
+
 static int fs_apply_film_now(void) {
   int slot = fs_active_slot();
   if (!slot) {
@@ -3129,6 +3155,12 @@ static int fs_apply_film_now(void) {
     uint32_t prop = fs_flavor_prop_of(slot);
     int nack = prop_request_change_wait(prop, body, PICSTYLE_BLOB_SIZE, 800);
     fs_log("film: name '%s' -> User %d body (+4) ack=%d", nm, slot, nack);
+  }
+
+  /* Shoot now, develop later: no in-shutter grade, the frame is the camera's
+   * own JPEG and Develop applies the look afterwards. */
+  if (film_sim_later) {
+    fs_yuvhook_shot(0);          /* 0 = no in-shutter grade */
   }
 
   /* The .fs side of the balance: stocks in film_table.h carry kelvin + shift,
@@ -9854,6 +9886,20 @@ static struct menu_entry fs_menu_settings[] = {
         .help = "On: also write the recipe's custom gains.",
     },
     {
+        .name = "LiveView HUD",
+        .priv = &film_sim_hud,
+        .max = 1,
+        .choices = CHOICES("Off", "On"),
+        .help = "Film name and ISO drawn over LiveView.",
+    },
+    {
+        .name = "Develop Later",
+        .priv = &film_sim_later,
+        .max = 1,
+        .choices = CHOICES("Off", "On"),
+        .help = "On: shoot ungraded, develop afterwards.",
+    },
+    {
         .name = "Film Debug",
         .select = menu_open_submenu,
         .icon_type = IT_ACTION,
@@ -10289,6 +10335,7 @@ static void fs_yuv_poll_task(void *unused) {
   fs_log_flush();
 }
 
+static void fs_hud_task(void *unused);
 static void fs_console_quiet_task(void *unused);
 /*
  * Close ML's console shortly after boot.
@@ -10326,6 +10373,7 @@ static unsigned int film_sim_init() {
    * the menu. */
   fs_yuvlook_set_quality(film_sim_gradeq);
   task_create("fs_console_quiet", 0x1e, 0x800, fs_console_quiet_task, 0);
+  task_create("fs_hud", 0x1e, 0x800, fs_hud_task, 0);
   /* Write the boot line immediately.
    *
    * fs_log() only fills a RAM ring buffer; the first flush used to happen
