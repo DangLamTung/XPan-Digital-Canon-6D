@@ -345,6 +345,7 @@ static volatile int fs_user1_dirty = 0;
 static volatile int fs_user1_last_preset = -1;
 static volatile int fs_yuvlook_dirty = 0;
 static int fs_active_stock_path(char *stk, int cap, const film_xml_t **out_f);
+static void fs_apply_wb_from_fs(const film_xml_t *f);
 static volatile int fs_slot1_avail = 0;
 static volatile int fs_force_dump_log = 0;
 
@@ -1100,7 +1101,8 @@ static void fs_sync() {
       ((unsigned)(film_sim_sharp & 7) << 9) |
       ((unsigned)(film_sim_pad & 1) << 12) |
       ((unsigned)((film_sim_wbs_ba + 9) & 0x1f) << 13) |
-      ((unsigned)((film_sim_wbs_gm + 9) & 0x1f) << 18);
+      ((unsigned)((film_sim_wbs_gm + 9) & 0x1f) << 18) |
+      ((unsigned)(film_sim_wbfilm ? 1 : 0) << 23);
 
   if (fs_signature_valid && sig == fs_signature && sig2 == fs_signature2 &&
       sig3 == fs_signature3)
@@ -1109,6 +1111,15 @@ static void fs_sync() {
   fs_signature2 = sig2;
   fs_signature3 = sig3;
   fs_signature_valid = 1;
+
+  /* The WB source switch changes nothing the bake depends on, so it sits in
+   * sig3 above and is applied here: flipping it used to do nothing until some
+   * other setting moved, which reads as a dead menu entry. */
+  {
+    int count = (film_active_count > 0) ? film_active_count : FILM_COUNT;
+    int idx = fs_clamp_i(film_sim_stock, 0, count - 1);
+    if (idx >= 0 && idx < FILM_COUNT) fs_apply_wb_from_fs(&film_active_table[idx]);
+  }
 
   int preset = preset_now;
   fs_core_satboost = film_sim_satboost;
