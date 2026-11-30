@@ -234,6 +234,11 @@ static CONFIG_INT("film.sim.gradeq", film_sim_gradeq, 0);
  * "yuvcap: cache alias used ..." says how it wrote the buffer.
  */
 static CONFIG_INT("film.sim.neutralcap", film_sim_neutralcap, 0);
+/* 1 = a stock with WB_GAIN_R/G/B sets Canon's custom white balance when it is
+ * loaded; 0 = shoot on whatever balance the camera is set to. Canon's menu
+ * offers only Kelvin plus a two-axis shift, but PROP_CUSTOM_WB carries three
+ * sensor gains, so a recipe can bring the balance of its emulsion. */
+static CONFIG_INT("film.sim.wbfilm", film_sim_wbfilm, 1);
 
 /* Sharpness written into the forced-Neutral base, 0..7 on Canon's scale, where
  * 3 is what the Standard style uses. Only applies while the capture style is
@@ -2953,6 +2958,29 @@ static int fs_force_capture_style(void)
   return ack;
 }
 
+/* Put the stock's own white balance on the camera, when it has one. */
+static void fs_apply_wb_from_fs(const film_xml_t *f)
+{
+  (void)f;
+  char path[FS_PATH_LEN];
+  static char text[4096];
+  se_stock st;
+  int r, g, b;
+  if (!film_sim_wbfilm || !f) return;
+  if (!fs_active_stock_path(path, sizeof path, NULL)) return;
+  FILE *fp = FIO_OpenFile(path, O_RDONLY);
+  if (!fp) return;
+  int got = FIO_ReadFile(fp, text, sizeof text - 1);
+  FIO_CloseFile(fp);
+  if (got <= 0) return;
+  text[got] = 0;
+  if (se_stock_parse(text, (size_t)got, &st) != SE_OK) return;
+  if (!se_stock_wb_gains(&st, &r, &g, &b)) return;
+  lens_set_custom_wb_gains(r, g, b);
+  fs_log("wb: %s sets custom balance R%d G%d B%d", st.name, r, g, b);
+  fs_log_flush();
+}
+
 static int fs_apply_film_now(void) {
   int slot = fs_active_slot();
   if (!slot) {
@@ -3081,6 +3109,11 @@ static int fs_apply_film_now(void) {
     int nack = prop_request_change_wait(prop, body, PICSTYLE_BLOB_SIZE, 800);
     fs_log("film: name '%s' -> User %d body (+4) ack=%d", nm, slot, nack);
   }
+
+  /* The .fs side of the balance: stocks in film_table.h carry kelvin + shift,
+   * dynamic recipes carry three sensor gains. Both are the emulsion's, so both
+   * are written here rather than left to whatever the camera was on. */
+  fs_apply_wb_from_fs(&film_active_table[idx]);
 
   fs_log("film: '%s' -> User %d base=0x%02x con=%d shp=%d sat=%d tone=%d "
          "kelvin=%d level=%d neutral=%d ack=%d",
@@ -9848,17 +9881,17 @@ static struct menu_entry fs_menu_recipes[] = {
 
 static struct menu_entry film_sim_menu[] = {
     {
+        .name = "Film Shelf",
+        .select = fs_gui_open,
+        .icon_type = IT_ACTION,
+        .help = "Pick a film; SET applies it and it stays.",
+    },
+    {
         .name = "Film Sim",
         .priv = &film_sim_enable,
         .select = fs_master_select,
         .update = fs_master_update,
         .help = "Master switch: Off leaves Canon's JPEG alone.",
-    },
-    {
-        .name = "Film Shelf",
-        .select = fs_gui_open,
-        .icon_type = IT_ACTION,
-        .help = "Pick a film; SET applies it and it stays.",
     },
     {
         .name = "Film Settings",
@@ -9873,6 +9906,13 @@ static struct menu_entry film_sim_menu[] = {
         .icon_type = IT_ACTION,
         .help = "Border around developed files, on or off.",
         .children = fs_menu_header,
+    },
+    {
+        .name = "WB from Film",
+        .priv = &film_sim_wbfilm,
+        .max = 1,
+        .choices = CHOICES("Camera", "Film"),
+        .help = "Film: the stock sets Canon custom WB gains.",
     },
     {
         .name = "Aspect",
