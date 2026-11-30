@@ -238,7 +238,7 @@ static CONFIG_INT("film.sim.neutralcap", film_sim_neutralcap, 0);
  * loaded; 0 = shoot on whatever balance the camera is set to. Canon's menu
  * offers only Kelvin plus a two-axis shift, but PROP_CUSTOM_WB carries three
  * sensor gains, so a recipe can bring the balance of its emulsion. */
-static CONFIG_INT("film.sim.wbfilm", film_sim_wbfilm, 0);
+static CONFIG_INT("film.sim.wbfilm", film_sim_wbfilm, 1);
 
 /* Sharpness written into the forced-Neutral base, 0..7 on Canon's scale, where
  * 3 is what the Standard style uses. Only applies while the capture style is
@@ -2978,10 +2978,7 @@ static void fs_apply_wb_from_fs(const film_xml_t *f)
   se_stock st;
   int r, g, b;
   if (!film_sim_wbfilm || !f) return;
-  if (fs_grade_in_shutter()) {
-    fs_log("wb: %s balance left to the engine (graded capture)", f->name);
-    return;
-  }
+
   if (!fs_active_stock_path(path, sizeof path, NULL)) return;
   FILE *fp = FIO_OpenFile(path, O_RDONLY);
   if (!fp) return;
@@ -2990,9 +2987,14 @@ static void fs_apply_wb_from_fs(const film_xml_t *f)
   if (got <= 0) return;
   text[got] = 0;
   if (se_stock_parse(text, (size_t)got, &st) != SE_OK) return;
-  if (!se_stock_wb_gains(&st, &r, &g, &b)) return;
-  lens_set_custom_wb_gains(r, g, b);
-  fs_log("wb: %s sets custom balance R%d G%d B%d", st.name, r, g, b);
+  if (f->kelvin > 0) {
+    lens_set_kelvin(f->kelvin);
+    fs_log("wb: %s sets %d K", st.name, f->kelvin);
+  }
+  if (se_stock_wb_gains(&st, &r, &g, &b)) {
+    lens_set_custom_wb_gains(r, g, b);
+    fs_log("wb: %s also sets custom gains R%d G%d B%d", st.name, r, g, b);
+  }
   fs_log_flush();
 }
 
