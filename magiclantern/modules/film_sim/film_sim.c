@@ -9819,6 +9819,13 @@ static struct menu_entry fs_menu_settings[] = {
         .children = fs_menu_capture,
     },
     {
+        .name = "WB from Film",
+        .priv = &film_sim_wbfilm,
+        .max = 1,
+        .choices = CHOICES("Camera", "Film"),
+        .help = "Film: the stock sets Canon custom WB gains.",
+    },
+    {
         .name = "Film Debug",
         .select = menu_open_submenu,
         .icon_type = IT_ACTION,
@@ -9906,13 +9913,6 @@ static struct menu_entry film_sim_menu[] = {
         .icon_type = IT_ACTION,
         .help = "Border around developed files, on or off.",
         .children = fs_menu_header,
-    },
-    {
-        .name = "WB from Film",
-        .priv = &film_sim_wbfilm,
-        .max = 1,
-        .choices = CHOICES("Camera", "Film"),
-        .help = "Film: the stock sets Canon custom WB gains.",
     },
     {
         .name = "Aspect",
