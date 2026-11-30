@@ -62,6 +62,9 @@ bench_grade: bench_grade.c $(SE_DIR)/se_libgcc.c $(SE_DIR)/../fs_yuvlook.c $(ENG
 
 # the drawing half needs a backend for fsg_fill/fsg_text; the desktop one
 # goes here so the writer test links without a panel
+wbchk: wbchk.c $(ENG_SRC) stubs.c
+	$(CC) $(CFLAGS) -I$(SE_DIR) -I$(ENGINE) -o wbchk wbchk.c $(ENG_SRC) stubs.c -lm
+
 fujiwrite: fujiwrite.c ../../gui/fs_fuji.c $(SE_DIR)/se_libgcc.c $(ENG_SRC) stubs.c
 	$(CC) -I../../.. $(CFLAGS) $(CPPFLAGS) -o $@ $^ $(LDLIBS)
 
@@ -120,7 +123,7 @@ match: lookmatch
 	./lookmatch "$(CR2)" "$(STOCK)"
 
 clean:
-	rm -f $(BIN) lookmatch rawdev grade_jpeg lvgrade tabledump tableerr bench_grade lv3d creatorwrite fujiwrite springtest fs2cube lutchk
+	rm -f wbchk lookmatch rawdev grade_jpeg lvgrade tabledump tableerr bench_grade lv3d creatorwrite fujiwrite springtest fs2cube lutchk
 
 .PHONY: all check match clean
 
