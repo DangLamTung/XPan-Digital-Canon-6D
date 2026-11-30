@@ -10,7 +10,7 @@ cd "$(dirname "$0")" || exit 1
 
 if [ "${1:-}" != "--no-build" ]; then
     make -s all >/dev/null 2>&1 || { echo "BUILD FAILED"; make -s all; exit 1; }
-    make -s tableerr creatorwrite creatorwrite_ml fujiwrite rampchk >/dev/null 2>&1 || {
+    make -s tableerr creatorwrite creatorwrite_ml fujiwrite rampchk wbchk >/dev/null 2>&1 || {
         echo "BUILD FAILED (extra tests)"; make tableerr creatorwrite creatorwrite_ml fujiwrite rampchk
         exit 1; }
 fi
@@ -36,6 +36,7 @@ check creatorwrite ./creatorwrite
 # one fails here instead. Verified by putting each bug back.
 check creatorwrite_ml ./creatorwrite_ml
 
+check wbchk        ./wbchk
 check fujiwrite    ./fujiwrite
 
 # rampchk has no PASS line: it is a measurement, so assert its bound instead.
